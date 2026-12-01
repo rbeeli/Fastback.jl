@@ -6,7 +6,6 @@ cd(DOCS_ROOT)
 # docs/Project.toml takes Fastback from the repository itself (`[sources]`), so the build never
 # edits the environment's tracked files.
 Pkg.activate(DOCS_ROOT)
-Pkg.resolve()
 Pkg.instantiate()
 
 # GR render offscreen (avoid window popups during docs build)
