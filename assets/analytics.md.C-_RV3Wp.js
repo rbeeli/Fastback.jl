@@ -16,7 +16,7 @@ import{_ as i,o as a,c as t,an as e}from"./chunks/framework.Gdt3c2VY.js";const g
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">    ulcer_index=0.0020000000000000217,</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">    omega_ratio=4.750000000000001,</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">    expected_shortfall=-0.004,</span></span>
-<span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">    skewness=-0.3213688677545849,</span></span>
+<span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">    skewness=-0.32136886775458484,</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">    excess_kurtosis=-1.3467288754725886,</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">    annualized_downside_volatility=0.03174901573277509,</span></span>
 <span class="line"><span style="--shiki-light:#24292e;--shiki-dark:#e1e4e8;">    best_return=0.01,</span></span>
