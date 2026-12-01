@@ -1,17 +1,11 @@
 using Pkg
 
 const DOCS_ROOT = @__DIR__
-const PROJECT_ROOT = normpath(joinpath(DOCS_ROOT, ".."))
 
 cd(DOCS_ROOT)
+# docs/Project.toml takes Fastback from the repository itself (`[sources]`), so the build never
+# edits the environment's tracked files.
 Pkg.activate(DOCS_ROOT)
-# Local docs manifests from the old workflow may pin a custom Documenter fork.
-try
-    Pkg.free("Documenter")
-catch
-    nothing
-end
-Pkg.develop(; path=PROJECT_ROOT)
 Pkg.resolve()
 Pkg.instantiate()
 

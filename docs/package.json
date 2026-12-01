@@ -1,4 +1,6 @@
 {
+  "name": "fastback-docs",
+  "private": true,
   "scripts": {
     "docs:dev": "vitepress dev build/.documenter",
     "docs:build": "vitepress build build/.documenter",
