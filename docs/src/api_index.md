@@ -10,6 +10,7 @@ For details, open the REPL and type `?symbol` to view docstrings.
 - `TradeDir`, `SettlementStyle`, `MarginRequirement`, `MarginAggregation`, `ContractKind`, `OptionRight`, `OptionExerciseStyle`, `OptionStrategyCommissionMode`, `AccountFunding`, `CashflowKind`, `OrderRejectReason`, `OrderRejectError`, `AccountPoisonedError`, `TradeReason`, `OrphanPositionPolicy`
 - `Cash`, `CashSpec`, `InstrumentSpec`, `Instrument`, `Order`, `Trade`, `Cashflow`, `Position`, `Account`
 - `ExchangeRates`
+- `PeriodAttribution`, `AccountCheckpoint`, `ACCOUNT_CHECKPOINT_VERSION`
 
 ## Trade direction helpers
 
@@ -17,7 +18,7 @@ For details, open the REPL and type `?symbol` to view docstrings.
 
 ## Broker hooks
 
-- `broker_commission`, `broker_option_strategy_commissions!`, `broker_interest_rates`, `broker_short_proceeds_rates`
+- `broker_commission`, `broker_option_strategy_commissions!`, `broker_interest_rates`, `broker_short_proceeds_rates`, `broker_validate_instrument`
 
 ## Order and trade utilities
 
@@ -39,6 +40,8 @@ For details, open the REPL and type `?symbol` to view docstrings.
 - `deposit!`, `withdraw!`, `accrue_interest!`, `accrue_borrow_fees!`, `apply_funding!`
 - `register_instrument!`, `get_position`, `is_exposed_to`, `create_order!`, `oid!`, `format_datetime`
 - `liquidate_all!`, `liquidate_to_maintenance!`
+- `period_attribution`, `take_period_attribution!`
+- `checkpoint`, `Account(checkpoint, broker)`
 
 ## Position analytics
 

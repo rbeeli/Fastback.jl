@@ -3,6 +3,7 @@ struct FillPlan
     remaining_qty::Quantity
     notional_value_quote::Price
     notional_value_base::Price
+    quote_to_base_rate::Price          # quote-to-base exchange rate at fill time
     commission_quote::Price
     realized_commission_quote::Price   # quote-ccy commission attributed to realized leg (entry allocated + exit-side share)
     commission_settle::Price

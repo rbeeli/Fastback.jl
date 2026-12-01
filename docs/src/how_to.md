@@ -144,6 +144,44 @@ principal-exchange spot instruments in the same currencies and multiplier, and
 the successor must be flat. Accrue financing through `change_date` first to
 charge unaccrued borrow time at the old instrument's rate.
 
+## Checkpoint and restore an account
+
+`checkpoint(acc)` returns an `AccountCheckpoint` of plain data that any
+serializer preserving `Float64` values can store. Restore it with the broker the
+account continues with; brokers are configuration and are not part of the
+checkpoint.
+
+```julia
+using Serialization
+
+open(path, "w") do io
+    serialize(io, checkpoint(acc))
+end
+
+restored = Account(open(deserialize, path), broker)
+inst = restored.positions[1].inst # instrument handles belong to the restored account
+```
+
+The restored account produces the same valuations, fills, cashflows, accruals and
+margins as the original would have. It starts with empty trade and cashflow
+history but keeps the order, trade and cashflow sequences. A checkpoint with an
+unsupported `version` or inconsistent contents throws an `ArgumentError`, and a
+broker that rejects an instrument through `broker_validate_instrument` rejects
+the restore.
+
+## Attribute costs and income per period
+
+```julia
+attribution = take_period_attribution!(acc) # read and start a new period
+attribution.commissions, attribution.spread_costs, attribution.funding, attribution.turnover
+```
+
+Amounts are in base currency. Each trade's `spread_cost_base` is its fill price
+versus `reference_price` (the `last` passed to the fill) times quantity and
+multiplier; the attribution sums them with commissions, dividends, funding,
+interest, borrow fees and turnover. It is kept with `track_trades=false` and
+`track_cashflows=false`.
+
 ## Use Tables.jl outputs
 
 ```julia

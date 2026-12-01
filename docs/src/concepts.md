@@ -104,6 +104,15 @@ compilation. Fills return `nothing` when trade tracking is disabled; analyses an
 collectors that require trade history still need `track_trades=true`. An account
 built with a `trade_sink` passes every trade to `on_trade!(sink, trade)` without
 retaining it, so `TradeAnalytics` and streamed exports keep memory bounded.
+`period_attribution(acc)` sums commissions, spread costs, financing, dividends and
+turnover in base currency without either history; `take_period_attribution!(acc)`
+also starts a new period.
+
+`checkpoint(acc)` captures everything later valuations, fills, accruals, corporate
+actions and margin results depend on, except the broker and retained history, as a
+versioned `AccountCheckpoint`. `Account(checkpoint, broker)` rebuilds the account,
+re-registering cash and instruments in order, and it continues exactly like the
+uninterrupted account with empty history.
 
 `process_step!` is fail-stop. If any phase throws, completed earlier phases stay
 applied and `acc.poisoned` is set. Discard that account; a later time-advancing

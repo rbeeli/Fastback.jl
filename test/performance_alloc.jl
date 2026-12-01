@@ -162,7 +162,7 @@ end
     kw_alloc = @allocated fill_order!(acc_kw, order_kw3; dt=dt0_kw + Day(4), fill_price=101.0, bid=101.0, ask=101.0, last=101.0)
 
     # Bound the kw path after warmup; allow small overhead above Trade allocation.
-    @test trade_alloc == 144
+    @test trade_alloc == 160
     @test kw_alloc <= trade_alloc + 256
 end
 

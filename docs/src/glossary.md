@@ -10,7 +10,7 @@ An `Order` encapsulates an instruction to trade an instrument at a specific time
 
 ## Trade
 
-A `Trade` records the actual execution of an order, including fill price, filled and remaining quantity, realized quantity, gross additive fill P&L in settlement currency (`fill_pnl_settle`), commission (`commission_settle`), settlement cash movement (`cash_delta_settle`), and the pre-trade position state. Trades accumulate in `Account.trades`.
+A `Trade` records the actual execution of an order, including fill price, filled and remaining quantity, realized quantity, gross additive fill P&L in settlement currency (`fill_pnl_settle`), commission (`commission_settle`), settlement cash movement (`cash_delta_settle`), and the pre-trade position state. `reference_price` is the pre-fill last price the fill was made against, and `spread_cost_base` is `(fill_price - reference_price) * fill_qty * multiplier` in base currency at fill time, positive when buying above or selling below the reference. Trades accumulate in `Account.trades`.
 
 ## Position
 
@@ -96,3 +96,11 @@ Collectors are lightweight recorders that capture time-series or summary statist
 ## Batch Backtest
 
 `batch_backtest` runs a vector of parameter sets across one backtest function, optionally multi-threaded, while reporting progress and optional callbacks.
+
+## Period attribution
+
+`PeriodAttribution` is the account's running sum of commissions, spread costs, dividends, funding, interest, borrow fees, other cashflows, turnover, and fills in base currency, read with `period_attribution(acc)` and read-and-reset with `take_period_attribution!(acc)`. It is kept whether or not trade and cashflow history is retained. Cash amounts are signed as received; commissions and spread costs are positive when paid. Variation margin is excluded.
+
+## Account checkpoint
+
+An `AccountCheckpoint` is the versioned, plain-data state of an account without its broker and retained history. `checkpoint(acc)` captures it and `Account(checkpoint, broker)` restores an account that continues exactly like the original.

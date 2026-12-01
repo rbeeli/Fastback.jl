@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.0] - 2026-12-01
+
+### Added
+
+- `checkpoint(acc)` captures an `AccountCheckpoint` (`ACCOUNT_CHECKPOINT_VERSION` 1): funding and margin policies, history switches, cash ledgers, the exchange-rate matrix, instrument specifications, positions including pending split factors, borrow-fee clocks and their last trade, open-position and option margin group order with cached group margins, option underlying marks, sequences, the applied trade count, account and interest times, and the running period attribution. `Account(checkpoint, broker; trade_sink, date_format, datetime_format)` rebuilds the account with a caller-supplied broker by registering cash and instruments in order and then restoring the stored state, so every later valuation, fill, cashflow, interest and borrow-fee accrual, funding payment, corporate action and margin result equals the uninterrupted account's. Retained trades and cashflows are not captured. An unsupported version or an inconsistent checkpoint throws an `ArgumentError`. Checkpoints hold only primitives, symbols, times, enums, vectors and plain structs, so any serializer that preserves `Float64` values can store them.
+- `Trade.reference_price` is the pre-fill last price a fill was made against, and `Trade.spread_cost_base` is `(fill_price - reference_price) * fill_qty * multiplier` converted into base currency at fill time like `notional_base`. Fills, option strategies, rolls and liquidations record both; expiry settlements use the settlement price as their reference and have no spread cost.
+- `PeriodAttribution` sums commissions, spread costs, dividends, funding, interest, borrow fees, other cashflows, turnover and fills in base currency. The account accumulates it on every fill and engine cashflow regardless of `track_trades` and `track_cashflows`; `period_attribution(acc)` reads it and `take_period_attribution!(acc)` reads and resets it. Variation margin is excluded and rejected fills are not attributed. Cash amounts convert at the rates current when read, spread costs and turnover at fill time.
+- `broker_validate_instrument(broker, spec)` lets a broker reject an instrument before `register_instrument!` changes any state, including while restoring a checkpoint; the default accepts every instrument.
+
+### Changed
+
+- **Breaking:** `Trade` has two new fields after `notional_base`, so its positional constructor takes `reference_price` and `spread_cost_base` there. The previous positional forms remain and record the fill price as its own reference with zero spread cost.
+- Fills require a quote-to-base exchange rate even when trade history is disabled, because turnover and spread costs are attributed in base currency.
+
 ## [0.17.1] - 2026-11-10
 
 ### Fixed

@@ -15,6 +15,7 @@ include("fill_plan.jl")
 include("text_tables.jl")
 include("exchange_rates.jl")
 include("cashflows.jl")
+include("attribution.jl")
 include("broker/base.jl")
 include("broker/no_op.jl")
 include("broker/flat_fee.jl")
@@ -51,6 +52,7 @@ include("artifacts.jl")
 include("backtest_runner.jl")
 include("liquidation.jl")
 include("events.jl")
+include("checkpoint.jl")
 
 # Core types
 export Price,
@@ -87,7 +89,10 @@ export Price,
     Cashflow,
     Position,
     Account,
-    ExchangeRates
+    ExchangeRates,
+    PeriodAttribution,
+    AccountCheckpoint,
+    ACCOUNT_CHECKPOINT_VERSION
 
 # Trade direction helpers
 export trade_dir,
@@ -97,6 +102,7 @@ export trade_dir,
 
 # Broker hooks
 export broker_commission,
+    broker_validate_instrument,
     broker_option_strategy_commissions!,
     broker_interest_rates,
     broker_short_proceeds_rates
@@ -156,7 +162,10 @@ export quote_cash,
     oid!,
     format_datetime,
     liquidate_all!,
-    liquidate_to_maintenance!
+    liquidate_to_maintenance!,
+    period_attribution,
+    take_period_attribution!,
+    checkpoint
 
 # Position analytics
 export has_exposure,

@@ -1,5 +1,14 @@
 using Dates
 
+"""
+Executed fill of an order, or a synthetic expiry settlement.
+
+`reference_price` is the pre-fill last price the fill was made against (the `last` passed to the
+fill, or the settlement price of an expiry). `spread_cost_base` is
+`(fill_price - reference_price) * fill_qty * multiplier` converted into base currency at fill
+time like `notional_base`: positive when buying above or selling below the reference, negative
+for price improvement. Commission is reported separately.
+"""
 mutable struct Trade{TTime<:Dates.AbstractTime}
     const order::Order{TTime}
     const tid::Int
@@ -8,6 +17,8 @@ mutable struct Trade{TTime<:Dates.AbstractTime}
     const fill_qty::Quantity         # negative = short selling
     const remaining_qty::Quantity    # remaining (unfilled) quantity after the order was (partially) filled
     const notional_base::Price       # absolute traded notional in account base currency at fill time
+    const reference_price::Price     # pre-fill last price the fill was made against
+    const spread_cost_base::Price    # signed cost of fill_price versus reference_price in base currency at fill time
     const fill_pnl_settle::Price     # gross additive fill P&L in settlement currency; excludes commissions
     const realized_qty::Quantity     # quantity of the existing position that was covered by the order
     const commission_quote::Price    # paid commission in quote currency
@@ -19,6 +30,48 @@ mutable struct Trade{TTime<:Dates.AbstractTime}
     const preceding_split_factor::Float64 # net split factor applied since the preceding fill
     const reason::TradeReason.T
 end
+
+# Compatibility constructor for positional construction without a reference price: the fill price
+# is its own reference, so the spread cost is zero.
+Trade(
+    order::Order{TTime},
+    tid::Int,
+    date::TTime,
+    fill_price::Price,
+    fill_qty::Quantity,
+    remaining_qty::Quantity,
+    notional_base::Price,
+    fill_pnl_settle::Price,
+    realized_qty::Quantity,
+    commission_quote::Price,
+    realized_commission_quote::Price,
+    commission_settle::Price,
+    cash_delta_settle::Price,
+    pos_qty::Quantity,
+    pos_price::Price,
+    preceding_split_factor::Float64,
+    reason::TradeReason.T,
+) where {TTime<:Dates.AbstractTime} = Trade(
+    order,
+    tid,
+    date,
+    fill_price,
+    fill_qty,
+    remaining_qty,
+    notional_base,
+    fill_price,
+    0.0,
+    fill_pnl_settle,
+    realized_qty,
+    commission_quote,
+    realized_commission_quote,
+    commission_settle,
+    cash_delta_settle,
+    pos_qty,
+    pos_price,
+    preceding_split_factor,
+    reason,
+)
 
 # Compatibility constructor for pre-0.10 positional construction.
 Trade(

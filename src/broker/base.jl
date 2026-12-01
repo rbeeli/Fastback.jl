@@ -22,6 +22,19 @@ struct CommissionQuote
 end
 
 """
+    broker_validate_instrument(broker, spec::InstrumentSpec)
+
+Accept or reject an instrument before an account registers it.
+
+`register_instrument!` calls this before any state changes, and restoring an account from a
+checkpoint registers every instrument through it, so a broker that cannot price an instrument
+kind can refuse it instead of quoting wrong costs later. Reject by throwing, typically an
+`ArgumentError` naming why the instrument cannot be registered. The default accepts every
+instrument.
+"""
+@inline broker_validate_instrument(::AbstractBroker, ::InstrumentSpec) = nothing
+
+"""
 Fill per-leg commission quotes for a listed-option package order.
 
 The default implementation preserves historical behavior by pricing each leg

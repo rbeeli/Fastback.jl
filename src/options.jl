@@ -1054,6 +1054,8 @@ function _settle_option_expiry!(
     avg_entry_before = pos.avg_entry_price
     preceding_split_factor = pos.pending_split_factor
     intrinsic = option_intrinsic_value(inst, underlying_price)
+    notional_quote = abs(intrinsic) * abs(qty_before) * inst.spec.multiplier
+    notional_base = iszero(notional_quote) ? 0.0 : notional_quote * get_rate_base_ccy(acc, inst.quote_cash_index)
     payoff_quote = qty_before * intrinsic * inst.spec.multiplier
     payoff_settle = to_settle(acc, inst, payoff_quote)
     intrinsic_settle = to_settle(acc, inst, intrinsic)
@@ -1099,13 +1101,12 @@ function _settle_option_expiry!(
     mark_option_position_dirty!(acc, inst.index)
     recompute_option_margins && recompute_dirty_option_groups!(acc)
 
+    _record_fill_attribution!(acc.attribution, settle_idx, 0.0, 0.0, notional_base)
     _count_trade!(acc)
     _advance_account_timestamp!(acc, dt)
     _tracks_trades(acc) || return nothing
 
     order = create_order!(acc, inst, dt, intrinsic, qty_close)
-    notional_quote = abs(intrinsic) * abs(qty_close) * inst.spec.multiplier
-    notional_base = iszero(notional_quote) ? 0.0 : notional_quote * get_rate_base_ccy(acc, inst.quote_cash_index)
     trade = Trade(
         order,
         tid!(acc),
@@ -1114,6 +1115,8 @@ function _settle_option_expiry!(
         qty_close,
         0.0,
         notional_base,
+        intrinsic,
+        0.0,
         fill_pnl_settle,
         qty_before,
         0.0,

@@ -136,6 +136,7 @@ mutable struct Account{TTime<:Dates.AbstractTime,TBroker<:AbstractBroker,TrackTr
     const positions::Vector{Position{TTime}}
     const trades::Vector{Trade{TTime}}
     const cashflows::Vector{Cashflow{TTime}}
+    const attribution::_AttributionLedger
     const option_underlying_prices::Dict{OptionUnderlyingKey,Price}
     const _fx_update_last_indices::Dict{Tuple{Int,Int},Int}
     const _option_underlying_update_last_indices::Dict{OptionUnderlyingKey,Int}
@@ -186,6 +187,8 @@ mutable struct Account{TTime<:Dates.AbstractTime,TBroker<:AbstractBroker,TrackTr
         ledger = CashLedger()
         base_cash = _register_cash_asset!(ledger, base_currency)
         _ensure_rates_size!(exchange_rates, base_cash.index)
+        attribution = _AttributionLedger()
+        _register_attribution_cash!(attribution)
 
         acc = new{TTime,TBroker,track_trades || trade_sink !== nothing,TSink}(
             funding,
@@ -197,6 +200,7 @@ mutable struct Account{TTime<:Dates.AbstractTime,TBroker<:AbstractBroker,TrackTr
             Vector{Position{TTime}}(), # positions
             Vector{Trade{TTime}}(), # trades
             Vector{Cashflow{TTime}}(), # cashflows
+            attribution,
             Dict{OptionUnderlyingKey,Price}(), # option underlying marks by (underlying, quote)
             Dict{Tuple{Int,Int},Int}(), # latest FX observation by unordered cash route
             Dict{OptionUnderlyingKey,Int}(), # latest option-underlying observation by chain
@@ -289,6 +293,7 @@ function register_cash_asset!(acc::Account, spec::CashSpec)::Cash
     _ensure_rates_size!(acc.exchange_rates, cash.index)
     push!(acc.option_init_by_cash, zero(Price))
     push!(acc.option_maint_by_cash, zero(Price))
+    _register_attribution_cash!(acc.attribution)
     cash
 end
 
@@ -394,6 +399,7 @@ end
     amount::Price,
     inst_index::Int,
 ) where {TTime<:Dates.AbstractTime}
+    _record_cashflow_attribution!(acc.attribution, kind, cash_index, amount)
     acc.track_cashflows || return nothing
     push!(acc.cashflows, Cashflow{TTime}(cfid!(acc), dt, kind, cash_index, amount, inst_index))
     nothing
@@ -405,6 +411,8 @@ end
     order::Order{TTime},
     dt::TTime,
     fill_price::Price,
+    reference_price::Price,
+    spread_cost_base::Price,
     plan,
     pos_qty::Quantity,
     pos_entry_price::Price,
@@ -421,6 +429,8 @@ end
         plan.fill_qty,
         plan.remaining_qty,
         plan.notional_value_base,
+        reference_price,
+        spread_cost_base,
         plan.fill_pnl_settle,
         plan.realized_qty,
         plan.commission_quote,
@@ -545,6 +555,8 @@ Registers a new instrument in the account and returns it.
 
 An instrument can only be registered once.
 Before trading any instrument, it must be registered in the account.
+The specification is validated and offered to `broker_validate_instrument` before any state
+changes, so a broker that cannot price the instrument rejects its registration.
 """
 function register_instrument!(
     acc::Account{TTime},
@@ -568,6 +580,7 @@ function register_instrument!(
     if !has_cash_asset(acc.ledger, spec.margin_symbol)
         throw(ArgumentError("Margin cash asset '$(spec.margin_symbol)' for instrument '$(spec.symbol)' not registered in account"))
     end
+    broker_validate_instrument(acc.broker, spec)
 
     quote_cash_index = cash_index(acc.ledger, spec.quote_symbol)
     settle_cash_index = cash_index(acc.ledger, spec.settle_symbol)
@@ -933,4 +946,77 @@ end
 
 @inline function to_base(acc::Account, cash::Cash, amount_settle::Price)::Price
     to_base(acc, _ensure_account_cash(acc, cash), amount_settle)
+end
+
+# ---------------------------------------------------------
+# Period attribution
+
+"""
+    period_attribution(acc) -> PeriodAttribution
+
+Costs, financing, and income accumulated since the account was built, restored, or last reset by
+`take_period_attribution!`.
+
+Every applied fill (including expiry settlements and liquidations) and every engine cashflow is
+attributed whether or not trade and cashflow history is retained, so an account with
+`track_trades=false` and `track_cashflows=false` stays memory bounded. Rejected fills are not
+attributed.
+
+Commissions, dividends, funding, interest, borrow fees, and other cashflows accumulate in the
+currency of the cash asset they moved (commissions in the fill's settlement currency) and convert
+to base currency at the exchange rates current when read. Spread costs and turnover convert at
+each fill's time, as `Trade.spread_cost_base` and `Trade.notional_base` do.
+
+Throws an `ArgumentError` when a nonzero amount lacks a base-currency rate or a converted total is
+not finite.
+"""
+function period_attribution(acc::Account)::PeriodAttribution
+    ledger = acc.attribution
+    commissions = 0.0
+    dividends = 0.0
+    funding = 0.0
+    interest = 0.0
+    borrow_fees = 0.0
+    other = 0.0
+    @inbounds for i in eachindex(acc.ledger.cash)
+        commissions += to_base(acc, i, ledger.commissions[i])
+        dividends += to_base(acc, i, ledger.dividends[i])
+        funding += to_base(acc, i, ledger.funding[i])
+        interest += to_base(acc, i, ledger.interest[i])
+        borrow_fees += to_base(acc, i, ledger.borrow_fees[i])
+        other += to_base(acc, i, ledger.other[i])
+    end
+    for (name, value) in (
+        ("commissions", commissions),
+        ("dividends", dividends),
+        ("funding", funding),
+        ("interest", interest),
+        ("borrow_fees", borrow_fees),
+        ("other", other),
+    )
+        isfinite(value) || throw(ArgumentError("Period attribution $(name) is not finite: $(value)."))
+    end
+    PeriodAttribution(
+        commissions,
+        ledger.spread_costs_base,
+        dividends,
+        funding,
+        interest,
+        borrow_fees,
+        other,
+        ledger.turnover_base,
+        ledger.trades,
+    )
+end
+
+"""
+    take_period_attribution!(acc) -> PeriodAttribution
+
+Return `period_attribution(acc)` and start a new period. When reading throws, the running period
+is kept.
+"""
+function take_period_attribution!(acc::Account)::PeriodAttribution
+    attribution = period_attribution(acc)
+    _reset_attribution!(acc.attribution)
+    attribution
 end

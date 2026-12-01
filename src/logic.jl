@@ -630,6 +630,8 @@ end
     inst = order.inst
     settle_cash_index = inst.settle_cash_index
     margin_cash_index = inst.margin_cash_index
+    spread_cost_quote = (fill_price - last) * plan.fill_qty * inst.spec.multiplier
+    spread_cost_base = iszero(spread_cost_quote) ? 0.0 : spread_cost_quote * plan.quote_to_base_rate
     @inbounds begin
         new_balance = acc.ledger.balances[settle_cash_index] + plan.balance_delta_settle
         new_equity = acc.ledger.equities[settle_cash_index] + plan.equity_delta_settle
@@ -697,12 +699,21 @@ end
         )
     end
 
+    _record_fill_attribution!(
+        acc.attribution,
+        settle_cash_index,
+        plan.commission_settle,
+        spread_cost_base,
+        plan.notional_value_base,
+    )
     _record_trade!(
         acc,
         pos,
         order,
         dt,
         fill_price,
+        last,
+        spread_cost_base,
         plan,
         pos_qty,
         pos_entry_price,
@@ -1121,6 +1132,8 @@ function _settle_future_expiry!(
     preceding_split_factor = pos.pending_split_factor
     settle_price = pos.mark_price
     isfinite(settle_price) || throw(ArgumentError("settle_expiry! requires finite mark_price for $(inst.spec.symbol); call update_marks! before expiry settlement."))
+    notional_quote = abs(settle_price) * abs(qty_before) * inst.spec.multiplier
+    notional_base = iszero(notional_quote) ? 0.0 : notional_quote * get_rate_base_ccy(acc, inst.quote_cash_index)
 
     # Realize the final VM settlement amount into cash/equity at expiry.
     _update_valuation!(acc, pos, dt, settle_price)
@@ -1149,13 +1162,12 @@ function _settle_future_expiry!(
     pos.borrow_fee_dt = TTime(0)
 
     _update_position_events!(acc, pos, qty_before)
+    _record_fill_attribution!(acc.attribution, inst.settle_cash_index, 0.0, 0.0, notional_base)
     _count_trade!(acc)
     _advance_account_timestamp!(acc, dt)
     _tracks_trades(acc) || return nothing
 
     order = create_order!(acc, inst, dt, settle_price, qty_close)
-    notional_quote = abs(settle_price) * abs(qty_close) * inst.spec.multiplier
-    notional_base = iszero(notional_quote) ? 0.0 : notional_quote * get_rate_base_ccy(acc, inst.quote_cash_index)
     trade = Trade(
         order,
         tid!(acc),
@@ -1164,6 +1176,8 @@ function _settle_future_expiry!(
         qty_close,
         0.0,
         notional_base,
+        settle_price,
+        0.0,
         fill_pnl_settle,
         qty_before,
         0.0,
