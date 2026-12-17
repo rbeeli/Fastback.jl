@@ -168,11 +168,13 @@ Format a quote-currency value using the instrument's display precision.
 @inline format_quote(inst::Instrument, value) = format_quote(inst.spec, value)
 
 """
-    calc_base_qty_for_notional(inst, price, target_notional)
+    calc_base_qty_for_notional(inst, price, target_notional; rounding=QuantityRounding.TowardZero)
 
 Convert a target quote-currency notional into a base quantity for `inst`.
-The returned quantity is rounded toward zero to the instrument's `base_tick`
-and clamped to inward tick-aligned bounds within `[base_min, base_max]`.
+The returned quantity is rounded to the instrument's `base_tick` by `rounding`
+(`TowardZero` rounds the magnitude down, `Nearest` rounds to the nearest tick
+with halves away from zero) and clamped to inward tick-aligned bounds within
+`[base_min, base_max]`.
 
 - `price` is interpreted in quote currency per base unit.
 - `target_notional` is interpreted in quote currency and may be signed.
@@ -183,7 +185,8 @@ and clamped to inward tick-aligned bounds within `[base_min, base_max]`.
 @inline function calc_base_qty_for_notional(
     inst::Instrument,
     price::Price,
-    target_notional::Price,
+    target_notional::Price;
+    rounding::QuantityRounding.T=QuantityRounding.TowardZero,
 )::Quantity
     spec = inst.spec
     isfinite(price) && price != 0.0 ||
@@ -198,7 +201,9 @@ and clamped to inward tick-aligned bounds within `[base_min, base_max]`.
     isfinite(raw_tick_count) ||
         throw(ArgumentError("computed tick count must be finite, got $(raw_tick_count)."))
 
-    rounded_tick_count = trunc(_snap_tick_count_near_integer(raw_tick_count))
+    snapped_tick_count = _snap_tick_count_near_integer(raw_tick_count)
+    rounded_tick_count = rounding == QuantityRounding.Nearest ?
+        round(snapped_tick_count, RoundNearestTiesAway) : trunc(snapped_tick_count)
     minimum_tick_count, maximum_tick_count =
         _inward_tick_count_bounds(spec.base_min, spec.base_max, step)
     bounded_tick_count = clamp(rounded_tick_count, minimum_tick_count, maximum_tick_count)

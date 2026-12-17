@@ -133,6 +133,19 @@ end
     @test calc_base_qty_for_notional(inst_signed, 100.0, -2_550.0) == -5.0
     @test calc_base_qty_for_notional(inst_signed, -100.0, 2_550.0) == 5.0
 
+    # One unit is 500 of notional: 2,750 is 5.5 units, 2,700 is 5.4, 2,800 is 5.6.
+    nearest(notional) = calc_base_qty_for_notional(
+        inst_signed, 100.0, notional; rounding=QuantityRounding.Nearest)
+    @test nearest(2_750.0) == 6.0
+    @test nearest(-2_750.0) == -6.0
+    @test nearest(2_700.0) == 5.0
+    @test nearest(2_800.0) == 6.0
+    @test nearest(-2_700.0) == -5.0
+    @test nearest(999_999.0) == 10.0
+    # 0.6 / 0.2 is 2.9999999999999996 in floats; it stays on the 3.0 tick.
+    @test calc_base_qty_for_notional(
+        inst_signed, 0.04, 0.6; rounding=QuantityRounding.Nearest) == 3.0
+
     inst_fractional = Instrument(
         3,
         1,

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.19.0] - 2026-12-17
+
+### Added
+
+- `QuantityRounding` selects how a target quantity is rounded to `base_tick`: `TowardZero`, the default and previous behavior, or `Nearest`, halves away from zero. `RebalancePolicy(quantity_rounding=...)` applies it to every target position of a rebalance, and `calc_base_qty_for_notional` takes it as the `rounding` keyword, so a backtest can size positions as the executing broker does.
+
 ## [0.18.0] - 2026-12-01
 
 ### Added

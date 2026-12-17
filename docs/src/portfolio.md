@@ -42,7 +42,10 @@ result.trades
 portfolio_exposure(portfolio)
 ```
 
-Sizing uses each instrument's `base_tick` and inward quantity bounds. Reversals
+Sizing uses each instrument's `base_tick` and inward quantity bounds; target
+quantities round by `RebalancePolicy(quantity_rounding=...)`: toward zero by
+default, or `QuantityRounding.Nearest`, halves away from zero, to size positions
+as a broker that rounds to the nearest tick does. Reversals
 are split into a close and a reopen, and all reductions run before increases.
 Set `RebalancePolicy(minimum_notional_base=...)` to suppress ordinary dust trades.
 Full exits are never suppressed. Use

@@ -87,20 +87,25 @@ end
     nothing
 end
 
-"""Controls suppression of small trades and treatment of positions absent from a target."""
+"""
+Controls suppression of small trades, treatment of positions absent from a target, and the
+rounding of target quantities to each instrument's `base_tick`, as the executing broker rounds.
+"""
 struct RebalancePolicy
     minimum_notional_base::Price
     orphan_positions::OrphanPositionPolicy.T
+    quantity_rounding::QuantityRounding.T
 
     function RebalancePolicy(
         ;
         minimum_notional_base::Real=0.0,
         orphan_positions::OrphanPositionPolicy.T=OrphanPositionPolicy.Close,
+        quantity_rounding::QuantityRounding.T=QuantityRounding.TowardZero,
     )
         minimum = Price(minimum_notional_base)
         isfinite(minimum) && minimum >= 0.0 ||
             throw(ArgumentError("minimum_notional_base must be non-negative and finite."))
-        new(minimum == 0.0 ? 0.0 : minimum, orphan_positions)
+        new(minimum == 0.0 ? 0.0 : minimum, orphan_positions, quantity_rounding)
     end
 end
 
@@ -456,7 +461,12 @@ function _plan_rebalance(
         isfinite(target_notional_base) || throw(ArgumentError("Target notional overflowed."))
         quote_to_base = get_rate_base_ccy(acc, inst.quote_cash_index)
         target_notional_quote = target_notional_base / quote_to_base
-        desired[index] = calc_base_qty_for_notional(inst, acc.positions[index].last_price, target_notional_quote)
+        desired[index] = calc_base_qty_for_notional(
+            inst,
+            acc.positions[index].last_price,
+            target_notional_quote;
+            rounding=policy.quantity_rounding,
+        )
         if acc.funding == AccountFunding.FullyFunded && desired[index] < 0.0
             throw(ArgumentError("Fully funded accounts cannot target short exposure in $(inst.spec.symbol)."))
         end

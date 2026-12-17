@@ -41,6 +41,46 @@ using TestItemRunner
     @test Fastback.check_invariants(acc)
 end
 
+@testitem "rebalance rounds target quantities by the policy" begin
+    using Test, Fastback, Dates
+
+    function rebalanced_quantity(rounding, current_weight, weight)
+        acc = Account(;
+            broker=NoOpBroker(),
+            funding=AccountFunding.Margined,
+            base_currency=CashSpec(:USD),
+        )
+        deposit!(acc, :USD, 1_000.0)
+        inst = register_instrument!(acc, spot_instrument(
+            Symbol("ROUND/USD"),
+            :ROUND,
+            :USD;
+            base_tick=1.0,
+            margin_init_long=0.5,
+            margin_init_short=0.5,
+            margin_maint_long=0.25,
+            margin_maint_short=0.25,
+        ))
+        dt = DateTime(2028, 1, 2)
+        update_marks!(acc, inst, dt, 100.0, 100.0, 100.0)
+        portfolio = Portfolio(acc)
+        policy = RebalancePolicy(quantity_rounding=rounding)
+        current_weight == 0.0 ||
+            rebalance!(portfolio, dt, TargetWeights(inst => current_weight); policy=policy)
+        rebalance!(portfolio, dt, TargetWeights(inst => weight); policy=policy)
+        get_position(acc, inst).quantity
+    end
+
+    # Equity of 1,000 at a price of 100: a weight of 0.26 is 2.6 units.
+    @test rebalanced_quantity(QuantityRounding.TowardZero, 0.0, 0.26) == 2.0
+    @test rebalanced_quantity(QuantityRounding.Nearest, 0.0, 0.26) == 3.0
+    @test rebalanced_quantity(QuantityRounding.Nearest, 0.0, 0.24) == 2.0
+    # A reduction rounds the target position, not the trade.
+    @test rebalanced_quantity(QuantityRounding.Nearest, 0.3, 0.26) == 3.0
+    @test rebalanced_quantity(QuantityRounding.Nearest, 0.3, 0.24) == 2.0
+    @test RebalancePolicy().quantity_rounding == QuantityRounding.TowardZero
+end
+
 @testitem "target validation and zero-weight membership are explicit" begin
     using Test, Fastback, Dates
 
